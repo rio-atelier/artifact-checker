@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F8F7FB">
+<title>聖遺物チェッカー</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:linear-gradient(180deg,#F8F7FB 0%,#E9EFF9 55%,#EFEAF6 100%);color:#62647C;min-height:100vh}
+  .wrap{max-width:560px;margin:0 auto;padding:18px 16px 32px}
+  h1{font-family:"Hiragino Mincho ProN","Shippori Mincho",serif;font-weight:500;font-size:26px;letter-spacing:.04em;color:#4A4C66;margin:4px 0 2px}
+  .sub{font-size:12px;color:#8A8CA3;margin:0 0 14px}
+  .goldline{height:1px;background:linear-gradient(90deg,transparent,#C9BFA3,transparent);margin:10px 0 16px}
+  .card{background:rgba(255,255,255,.92);border:1px solid #DDD9EC;border-radius:6px;padding:14px;margin-bottom:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 2px 10px rgba(98,100,124,.05)}
+  .label{font-family:"Hiragino Mincho ProN",serif;font-size:14px;color:#4A4C66;margin:0 0 8px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{border:1px solid #CFCBE2;background:#fff;color:#62647C;border-radius:999px;padding:7px 12px;font-size:13px;cursor:pointer}
+  .chip.on{background:#E9EFF9;border-color:#AAA3C9;color:#3F4160;font-weight:600}
+  select{width:100%;padding:10px;border:1px solid #CFCBE2;border-radius:4px;background:#fff;color:#4A4C66;font-size:14px}
+  .result{display:none;text-align:center;padding:18px 14px}
+  .result.show{display:block}
+  .verdict{font-family:"Hiragino Mincho ProN",serif;font-size:34px;margin:0}
+  .keep{color:#7A6FA0}.drop{color:#9A7B8C}.mid{color:#7C86A8}
+  .reason{font-size:13px;line-height:1.7;margin:8px 0 0;text-align:left}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td,th{padding:7px 6px;border-bottom:1px solid #ECEAF4;text-align:left;vertical-align:top}
+  th{font-family:"Hiragino Mincho ProN",serif;font-weight:500;color:#4A4C66;white-space:nowrap}
+  .note{font-size:11px;color:#8A8CA3;line-height:1.6}
+  button.main{width:100%;padding:12px;background:#E9EFF9;border:1px solid #AAA3C9;color:#3F4160;border-radius:4px;font-size:15px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>聖遺物チェッカー</h1>
+  <p class="sub">レベル上げ前用 ・ 結論だけ、パッと分かる版（独立テスト版）</p>
+  <div class="goldline"></div>
+
+  <div class="card">
+    <p class="label">レアリティとセットの向き</p>
+    <div class="chips" id="rarity">
+      <button class="chip on" data-v="5">★5</button>
+      <button class="chip" data-v="4">★4</button>
+    </div>
+    <div style="height:8px"></div>
+    <select id="purpose">
+      <option value="atk">攻撃系セット</option>
+      <option value="def">防御基準キャラ用セット</option>
+      <option value="em">元素熟知系セット</option>
+      <option value="er">チャージ・サポート系セット</option>
+      <option value="heal">ヒーラー系セット</option>
+      <option value="instructor">教官</option>
+      <option value="exile">亡命者</option>
+      <option value="other">その他・汎用</option>
+    </select>
+  </div>
+
+  <div class="card">
+    <p class="label">部位</p>
+    <div class="chips" id="piece">
+      <button class="chip on" data-v="flower">生の花</button>
+      <button class="chip" data-v="plume">死の羽</button>
+      <button class="chip" data-v="sands">時の砂</button>
+      <button class="chip" data-v="goblet">空の杯</button>
+      <button class="chip" data-v="circlet">理の冠</button>
+    </div>
+    <div style="height:10px"></div>
+    <p class="label">メインステータス</p>
+    <select id="main"></select>
+    <div id="elemRow" style="display:none;margin-top:8px">
+      <div class="chips" id="elemUse">
+        <button class="chip on" data-v="yes">使う元素ダメージバフ</button>
+        <button class="chip" data-v="no">使わない元素</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="label">初期サブステータス（付いているものを全部選ぶ）</p>
+    <div class="chips" id="subs"></div>
+    <p class="note" style="margin-top:8px">数えるのは 攻撃%・会心率・会心ダメージ・チャージ効率。防御%だけでは「残す」にならない（記事優先ルール）。</p>
+  </div>
+
+  <button class="main" id="judge">判定する</button>
+
+  <div class="card result" id="result">
+    <p class="verdict" id="verdict"></p>
+    <p class="reason" id="reason"></p>
+  </div>
+
+  <div class="card">
+    <p class="label">早見表 ― 残すものだけ</p>
+    <table>
+      <tr><th>時の砂</th><td>攻撃%／チャージ効率／元素熟知（熟知は会心なしでも残す）で、良サブ2個以上</td></tr>
+      <tr><th>空の杯</th><td>使う元素ダメージ／攻撃%／元素熟知で、良サブ2個以上</td></tr>
+      <tr><th>理の冠</th><td>会心率／会心ダメージ／治癒効果／元素熟知だけ残す</td></tr>
+      <tr><th>花・羽</th><td>メイン固定なので、良サブ2個以上かどうかだけで決める</td></tr>
+      <tr><th>★4</th><td>教官と亡命者だけ残す</td></tr>
+    </table>
+  </div>
+  <p class="note">独立テスト版：データは保存しません。判定ルールは現在のMuseスペース版と同じ（記事優先）。履歴保存とスクショ判定は本移行の時に付けます。</p>
+</div>
+<script>
+const mains={
+ flower:[["HP実数","HP実数"]],
+ plume:[["攻撃実数","攻撃実数"]],
+ sands:[["攻撃%","攻撃%"],["HP%","HP%"],["防御%","防御%"],["元素熟知","元素熟知"],["チャージ効率","チャージ効率"]],
+ goblet:[["攻撃%","攻撃%"],["HP%","HP%"],["防御%","防御%"],["元素熟知","元素熟知"],["元素ダメージ","元素ダメージ"],["物理ダメージ","物理ダメージ"]],
+ circlet:[["会心率","会心率"],["会心ダメージ","会心ダメージ"],["治癒効果","治癒効果"],["元素熟知","元素熟知"],["攻撃%","攻撃%"],["HP%","HP%"],["防御%","防御%"]]
+};
+const subList=["攻撃%","会心率","会心ダメージ","チャージ効率","元素熟知","防御%","HP%","攻撃実数","防御実数","HP実数"];
+const state={rarity:"5",piece:"flower",elemUse:"yes",subs:new Set()};
+function chipGroup(id,cb){document.querySelectorAll('#'+id+' .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#'+id+' .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');cb(c.dataset.v)})}
+chipGroup('rarity',v=>state.rarity=v);
+chipGroup('piece',v=>{state.piece=v;renderMains()});
+chipGroup('elemUse',v=>state.elemUse=v);
+const subsEl=document.getElementById('subs');
+subList.forEach(s=>{const b=document.createElement('button');b.className='chip';b.textContent=s;b.onclick=()=>{b.classList.toggle('on');b.classList.contains('on')?state.subs.add(s):state.subs.delete(s)};subsEl.appendChild(b)});
+const mainSel=document.getElementById('main');
+function renderMains(){mainSel.innerHTML='';mains[state.piece].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;mainSel.appendChild(o)});toggleElem()}
+function toggleElem(){document.getElementById('elemRow').style.display=(state.piece==='goblet'&&mainSel.value==='元素ダメージ')?'block':'none'}
+mainSel.onchange=toggleElem;renderMains();
+document.getElementById('judge').onclick=()=>{
+ const main=mainSel.value,purpose=document.getElementById('purpose').value,subs=state.subs;
+ const good=["攻撃%","会心率","会心ダメージ","チャージ効率"].filter(s=>subs.has(s));
+ let count=good.length;const reasons=[];
+ let verdict,cls;
+ // ★4 rule
+ if(state.rarity==="4"&&!["instructor","exile"].includes(purpose)){verdict="捨てる";cls="drop";reasons.push("★4で残すのは教官と亡命者だけ（記事優先ルール）。")}
+ else if(state.piece==="circlet"&&!["会心率","会心ダメージ","治癒効果","元素熟知"].includes(main)){verdict="捨てる";cls="drop";reasons.push("冠で残すメインは会心・治癒・熟知だけ。"+main+"の冠は普段は素材寄り。");if(count>=2)reasons.push("良サブは"+count+"個あるけど、冠はメイン優先で判断する。")}
+ else if(state.piece==="goblet"&&main==="元素ダメージ"&&state.elemUse==="no"){verdict="捨てる";cls="drop";reasons.push("使わない元素の杯は素材・廻聖候補。")}
+ else if(state.piece==="sands"&&main==="元素熟知"){verdict="残す";cls="keep";reasons.push("熟知の時計は、会心がなくても残す（記事優先ルール）。")}
+ else{
+   // set mismatch: attack set with DEF% main on sands/goblet/circlet
+   if(purpose==="atk"&&main==="防御%"&&["sands","goblet","circlet"].includes(state.piece)){verdict="捨てる";cls="drop";reasons.push("セットの向きと違うメインステータスは捨ててよい。")}
+   else{
+     if(purpose==="def"&&subs.has("防御%")&&count>=1){count+=1;reasons.push("防御基準用として、防御%＋良サブ"+good.length+"個で数えた。")}
+     if(count>=2){verdict="残す";cls="keep";reasons.push("良サブ（"+good.join("・")+"）が"+count+"個。初期サブ2個以上＝残すライン。")}
+     else{
+       // compromise: flat sub matching main type
+       const flatMatch=(main==="攻撃%"&&subs.has("攻撃実数"))||(main==="HP%"&&subs.has("HP実数"))||(main==="防御%"&&subs.has("防御実数"));
+       if(count===1&&flatMatch){verdict="妥協ライン";cls="mid";reasons.push("良サブは1個だけど、メインと一致する実数サブがある分、一段下の妥協ライン。急ぎでなければ素材でいい。")}
+       else{verdict="捨てる";cls="drop";reasons.push("良サブは"+count+"個。2個未満は残さない。");if(subs.has("防御%")&&!subs.has("攻撃%"))reasons.push("防御%だけでは「残す」にならない。")}
+     }
+   }
+ }
+ const r=document.getElementById('result');r.classList.add('show');
+ const v=document.getElementById('verdict');v.textContent=verdict;v.className='verdict '+cls;
+ document.getElementById('reason').textContent=reasons.join(' ');
+ r.scrollIntoView({behavior:'smooth',block:'center'});
+};
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
